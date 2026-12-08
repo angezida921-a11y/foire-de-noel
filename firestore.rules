@@ -1,0 +1,199 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isValidProgram(data) {
+      return data.keys().hasAll([
+        'title',
+        'description',
+        'category',
+        'runtime',
+        'code',
+        'defaultInput',
+        'authorId',
+        'authorName',
+        'isPublic',
+        'likesCount',
+        'runsCount',
+        'createdAt',
+        'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'title',
+        'description',
+        'category',
+        'runtime',
+        'code',
+        'defaultInput',
+        'authorId',
+        'authorName',
+        'isPublic',
+        'likesCount',
+        'runsCount',
+        'createdAt',
+        'updatedAt'
+      ])
+      && data.title is string && data.title.size() >= 3 && data.title.size() <= 80
+      && data.description is string && data.description.size() >= 10 && data.description.size() <= 400
+      && data.category in ['Utilitaire', 'Jeu', 'Algorithme', 'Visualisation', 'Éducation']
+      && data.runtime in ['web', 'console']
+      && data.code is string && data.code.size() >= 10 && data.code.size() <= 50000
+      && data.defaultInput is string && data.defaultInput.size() <= 1000
+      && data.authorId is string && isValidId(data.authorId)
+      && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 80
+      && data.isPublic is bool
+      && data.likesCount is int && data.likesCount >= 0
+      && data.runsCount is int && data.runsCount >= 0
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidLike(data) {
+      return data.keys().hasAll(['userId', 'createdAt'])
+        && data.keys().hasOnly(['userId', 'createdAt'])
+        && data.userId is string && isValidId(data.userId)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['displayName', 'updatedAt'])
+        && data.keys().hasOnly(['displayName', 'bio', 'updatedAt'])
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80
+        && (!('bio' in data) || (data.bio is string && data.bio.size() <= 240))
+        && data.updatedAt is timestamp;
+    }
+
+    match /test/{docId} {
+      allow get: if docId == 'connection';
+      allow list, write: if false;
+    }
+
+    match /programs/{programId} {
+      allow get: if isValidId(programId)
+        && (existing().isPublic == true || isOwner(existing().authorId));
+
+      allow list: if existing().isPublic == true
+        || (isSignedIn() && existing().authorId == request.auth.uid);
+
+      allow create: if isVerifiedUser()
+        && isValidId(programId)
+        && isValidProgram(incoming())
+        && incoming().authorId == request.auth.uid
+        && incoming().likesCount == 0
+        && incoming().runsCount == 0
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(programId)
+        && isValidProgram(incoming())
+        && incoming().authorId == existing().authorId
+        && incoming().authorName == existing().authorName
+        && incoming().createdAt == existing().createdAt
+        && (
+          (
+            isOwner(existing().authorId)
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'title',
+              'description',
+              'category',
+              'runtime',
+              'code',
+              'defaultInput',
+              'isPublic',
+              'updatedAt'
+            ])
+            && incoming().updatedAt == request.time
+          )
+          ||
+          (
+            existing().isPublic == true
+            && incoming().diff(existing()).affectedKeys().hasOnly(['likesCount'])
+            && (
+              (
+                incoming().likesCount == existing().likesCount + 1
+                && !exists(/databases/$(database)/documents/programs/$(programId)/likes/$(request.auth.uid))
+                && existsAfter(/databases/$(database)/documents/programs/$(programId)/likes/$(request.auth.uid))
+              )
+              ||
+              (
+                incoming().likesCount == existing().likesCount - 1
+                && exists(/databases/$(database)/documents/programs/$(programId)/likes/$(request.auth.uid))
+                && !existsAfter(/databases/$(database)/documents/programs/$(programId)/likes/$(request.auth.uid))
+              )
+            )
+          )
+          ||
+          (
+            existing().isPublic == true
+            && incoming().diff(existing()).affectedKeys().hasOnly(['runsCount'])
+            && incoming().runsCount == existing().runsCount + 1
+          )
+        );
+
+      allow delete: if isValidId(programId)
+        && isOwner(existing().authorId);
+
+      match /likes/{userId} {
+        allow get: if isValidId(programId) && isValidId(userId) && isOwner(userId);
+        allow list: if false;
+
+        allow create: if isValidId(programId)
+          && isValidId(userId)
+          && isOwner(userId)
+          && isValidLike(incoming())
+          && incoming().userId == request.auth.uid
+          && incoming().createdAt == request.time
+          && get(/databases/$(database)/documents/programs/$(programId)).data.isPublic == true
+          && getAfter(/databases/$(database)/documents/programs/$(programId)).data.likesCount
+             == get(/databases/$(database)/documents/programs/$(programId)).data.likesCount + 1;
+
+        allow update: if false;
+
+        allow delete: if isValidId(programId)
+          && isValidId(userId)
+          && isOwner(userId)
+          && get(/databases/$(database)/documents/programs/$(programId)).data.isPublic == true
+          && getAfter(/databases/$(database)/documents/programs/$(programId)).data.likesCount
+             == get(/databases/$(database)/documents/programs/$(programId)).data.likesCount - 1;
+      }
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create, update: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming())
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(userId) && isOwner(userId);
+    }
+  }
+}

@@ -1,0 +1,154 @@
+{
+  "entities": {
+    "Program": {
+      "title": "Program",
+      "description": "Programme informatique publié par un utilisateur pour être exécuté et utilisé par tous.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "description": "Titre du programme",
+          "minLength": 3,
+          "maxLength": 80
+        },
+        "description": {
+          "type": "string",
+          "description": "Description claire de ce que fait le programme",
+          "minLength": 10,
+          "maxLength": 400
+        },
+        "category": {
+          "type": "string",
+          "description": "Catégorie thématique du programme",
+          "enum": ["Utilitaire", "Jeu", "Algorithme", "Visualisation", "Éducation"]
+        },
+        "runtime": {
+          "type": "string",
+          "description": "Environnement d'exécution dans le navigateur",
+          "enum": ["web", "console"]
+        },
+        "code": {
+          "type": "string",
+          "description": "Code source exécutable du programme",
+          "minLength": 10,
+          "maxLength": 50000
+        },
+        "defaultInput": {
+          "type": "string",
+          "description": "Entrée exemple pour les programmes console",
+          "maxLength": 1000
+        },
+        "authorId": {
+          "type": "string",
+          "description": "Identifiant UID de l'auteur",
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorName": {
+          "type": "string",
+          "description": "Nom d'affichage public de l'auteur",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "isPublic": {
+          "type": "boolean",
+          "description": "Visibilité publique du programme"
+        },
+        "likesCount": {
+          "type": "integer",
+          "description": "Nombre de mentions J'aime"
+        },
+        "runsCount": {
+          "type": "integer",
+          "description": "Nombre d'exécutions enregistrées"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Date de création serveur"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Date de dernière modification serveur"
+        }
+      },
+      "required": [
+        "title",
+        "description",
+        "category",
+        "runtime",
+        "code",
+        "defaultInput",
+        "authorId",
+        "authorName",
+        "isPublic",
+        "likesCount",
+        "runsCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ProgramLike": {
+      "title": "ProgramLike",
+      "description": "Mention J'aime d'un utilisateur sur un programme public.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Identifiant UID de l'utilisateur",
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Horodatage serveur"
+        }
+      },
+      "required": ["userId", "createdAt"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Préférences et nom public du créateur (isolé par propriétaire).",
+      "type": "object",
+      "properties": {
+        "displayName": {
+          "type": "string",
+          "description": "Pseudonyme affiché sur les publications",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "bio": {
+          "type": "string",
+          "description": "Courte présentation",
+          "maxLength": 240
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Horodatage serveur"
+        }
+      },
+      "required": ["displayName", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/programs/{programId}": {
+      "schema": {
+        "$ref": "#/entities/Program"
+      },
+      "description": "Catalogue des programmes informatiques publiés"
+    },
+    "/programs/{programId}/likes/{userId}": {
+      "schema": {
+        "$ref": "#/entities/ProgramLike"
+      },
+      "description": "Sous-collection des mentions J'aime par utilisateur"
+    },
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserProfile"
+      },
+      "description": "Profil privé de l'utilisateur"
+    }
+  }
+}

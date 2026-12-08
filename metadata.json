@@ -1,0 +1,6 @@
+{
+  "name": "CodexLibre",
+  "description": "Plateforme ouverte pour publier, partager et exécuter directement dans le navigateur des programmes informatiques créés par la communauté.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
